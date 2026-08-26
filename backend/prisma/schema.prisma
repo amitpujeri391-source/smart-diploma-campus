@@ -1,0 +1,604 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Roles
+enum UserRole {
+  STUDENT
+  TEACHER
+  PARENT
+  ADMIN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  GRADED
+  LATE
+}
+
+enum NotificationType {
+  ABSENCE_ALERT
+  LOW_ATTENDANCE
+  LOW_MARKS
+  ASSIGNMENT_REMINDER
+  EXAM_RESULT
+  ANNOUNCEMENT
+  ACHIEVEMENT
+  MEETING
+  OTHER
+}
+
+// Main User Model
+model User {
+  id                    String          @id @default(cuid())
+  email                 String          @unique
+  password              String
+  firstName             String
+  lastName              String
+  phoneNumber           String?
+  profilePicture        String?
+  role                  UserRole
+  isActive              Boolean         @default(true)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  lastLogin             DateTime?
+
+  // Relations
+  student               Student?
+  teacher               Teacher?
+  parent                Parent?
+  admin                 Admin?
+  notifications         Notification[]
+  emailLogs             EmailLog[]
+}
+
+// Student Model
+model Student {
+  id                    String          @id @default(cuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  rollNumber            String          @unique
+  collegeId             String
+  college               College         @relation(fields: [collegeId], references: [id])
+  departmentId          String
+  department            Department      @relation(fields: [departmentId], references: [id])
+  branchId              String?
+  branch                Branch?         @relation(fields: [branchId], references: [id])
+  semesterId            String
+  semester              Semester        @relation(fields: [semesterId], references: [id])
+  
+  enrollmentDate        DateTime
+  totalAttendance       Float           @default(0)
+  currentSemesterMarks  Float           @default(0)
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  // Relations
+  attendanceRecords     Attendance[]
+  marks                 Marks[]
+  assignments           Assignment[]
+  submissions           Submission[]
+  quizResults           QuizResult[]
+  projects              Project[]
+  internships           Internship[]
+  parentLinks           ParentStudent[]
+  feedbacks             Feedback[]
+}
+
+// Teacher Model
+model Teacher {
+  id                    String          @id @default(cuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  employeeId            String          @unique
+  collegeId             String
+  college               College         @relation(fields: [collegeId], references: [id])
+  departmentId          String
+  department            Department      @relation(fields: [departmentId], references: [id])
+  designation           String          @default("Lecturer")
+  qualification         String
+  
+  hireDate              DateTime
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  // Relations
+  subjects              Subject[]
+  attendanceRecords     Attendance[]
+  marks                 Marks[]
+  assignments           Assignment[]
+  exams                 Exam[]
+  feedback              Feedback[]
+}
+
+// Parent Model
+model Parent {
+  id                    String          @id @default(cuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  relation              String          @default("Father")
+  occupation            String?
+  address               String?
+  city                  String?
+  state                 String?
+  pinCode               String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  // Relations
+  studentLinks          ParentStudent[]
+}
+
+// Admin Model
+model Admin {
+  id                    String          @id @default(cuid())
+  userId                String          @unique
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  departmentId          String?
+  department            Department?     @relation(fields: [departmentId], references: [id])
+  permissionLevel       Int             @default(1)
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
+
+// College Model
+model College {
+  id                    String          @id @default(cuid())
+  name                  String          @unique
+  code                  String          @unique
+  address               String
+  city                  String
+  state                 String
+  pinCode               String
+  phoneNumber           String
+  email                 String
+  website               String?
+  logo                  String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  // Relations
+  students              Student[]
+  teachers              Teacher[]
+  departments           Department[]
+  semesters             Semester[]
+  announcements         Announcement[]
+  events                Event[]
+}
+
+// Department Model
+model Department {
+  id                    String          @id @default(cuid())
+  collegeId             String
+  college               College         @relation(fields: [collegeId], references: [id])
+  name                  String
+  code                  String
+  hod                   String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  admins                Admin[]
+  students              Student[]
+  teachers              Teacher[]
+  branches              Branch[]
+  subjects              Subject[]
+
+  @@unique([collegeId, code])
+}
+
+// Branch Model
+model Branch {
+  id                    String          @id @default(cuid())
+  departmentId          String
+  department            Department      @relation(fields: [departmentId], references: [id])
+  name                  String
+  code                  String
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  students              Student[]
+  @@unique([departmentId, code])
+}
+
+// Semester Model
+model Semester {
+  id                    String          @id @default(cuid())
+  collegeId             String
+  college               College         @relation(fields: [collegeId], references: [id])
+  semesterNumber        Int
+  name                  String
+  startDate             DateTime
+  endDate               DateTime
+  isActive              Boolean         @default(true)
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  students              Student[]
+  subjects              Subject[]
+  exams                 Exam[]
+}
+
+// Subject Model
+model Subject {
+  id                    String          @id @default(cuid())
+  code                  String
+  name                  String
+  credits               Int
+  semesterId            String
+  semester              Semester         @relation(fields: [semesterId], references: [id])
+  departmentId          String
+  department            Department       @relation(fields: [departmentId], references: [id])
+  teacherId             String
+  teacher               Teacher          @relation(fields: [teacherId], references: [id])
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  attendance            Attendance[]
+  marks                 Marks[]
+  assignments           Assignment[]
+  exams                 Exam[]
+  questions             Question[]
+  @@unique([semesterId, code])
+}
+
+// Attendance Model
+model Attendance {
+  id                    String          @id @default(cuid())
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId             String
+  subject               Subject         @relation(fields: [subjectId], references: [id])
+  teacherId             String
+  teacher               Teacher         @relation(fields: [teacherId], references: [id])
+  
+  date                  DateTime
+  status                AttendanceStatus
+  remarks               String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([studentId])
+  @@index([subjectId])
+  @@index([date])
+}
+
+// Marks Model
+model Marks {
+  id                    String          @id @default(cuid())
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId             String
+  subject               Subject         @relation(fields: [subjectId], references: [id])
+  teacherId             String
+  teacher               Teacher         @relation(fields: [teacherId], references: [id])
+  
+  marksObtained         Float
+  totalMarks            Float           @default(100)
+  percentage            Float
+  grade                 String?
+  remarks               String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([studentId])
+  @@index([subjectId])
+}
+
+// Assignment Model
+model Assignment {
+  id                    String          @id @default(cuid())
+  subjectId             String
+  subject               Subject         @relation(fields: [subjectId], references: [id])
+  teacherId             String
+  teacher               Teacher         @relation(fields: [teacherId], references: [id])
+  
+  title                 String
+  description           String
+  dueDate               DateTime
+  totalMarks            Float           @default(10)
+  fileUrl               String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  submissions           Submission[]
+  @@index([subjectId])
+}
+
+// Assignment Submission Model
+model Submission {
+  id                    String          @id @default(cuid())
+  assignmentId          String
+  assignment            Assignment      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  submissionDate        DateTime        @default(now())
+  fileUrl               String
+  status                SubmissionStatus @default(PENDING)
+  marksObtained         Float?
+  feedback              String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
+}
+
+// Exam Model
+model Exam {
+  id                    String          @id @default(cuid())
+  subjectId             String
+  subject               Subject         @relation(fields: [subjectId], references: [id])
+  teacherId             String
+  teacher               Teacher         @relation(fields: [teacherId], references: [id])
+  semesterId            String
+  semester              Semester        @relation(fields: [semesterId], references: [id])
+  
+  title                 String
+  description           String?
+  examDate              DateTime
+  startTime             DateTime
+  endTime               DateTime
+  totalMarks            Float           @default(100)
+  duration              Int             // in minutes
+  venue                 String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  questions             Question[]
+  quizResults           QuizResult[]
+}
+
+// Question Model
+model Question {
+  id                    String          @id @default(cuid())
+  examId                String
+  exam                  Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subjectId             String
+  subject               Subject         @relation(fields: [subjectId], references: [id])
+  
+  questionText          String
+  questionType          String          @default("MCQ") // MCQ, SHORT_ANSWER, ESSAY
+  marks                 Float           @default(1)
+  options               String[]        @default([]) // JSON array stored as text
+  correctAnswer         String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([examId])
+}
+
+// Quiz Result Model
+model QuizResult {
+  id                    String          @id @default(cuid())
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examId                String
+  exam                  Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  
+  marksObtained         Float
+  totalMarks            Float
+  percentage            Float
+  grade                 String?
+  completedAt           DateTime
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@unique([studentId, examId])
+}
+
+// Project Model
+model Project {
+  id                    String          @id @default(cuid())
+  title                 String
+  description           String
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  startDate             DateTime
+  endDate               DateTime
+  status                String          @default("ONGOING") // ONGOING, COMPLETED, SUBMITTED
+  fileUrl               String?
+  marks                 Float?
+  feedback              String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
+
+// Internship Model
+model Internship {
+  id                    String          @id @default(cuid())
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  companyName           String
+  position              String
+  duration              Int             // in weeks
+  startDate             DateTime
+  endDate               DateTime?
+  stipend               Float?
+  status                String          @default("APPLIED") // APPLIED, ACCEPTED, ONGOING, COMPLETED
+  feedback              String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
+
+// Job Model
+model Job {
+  id                    String          @id @default(cuid())
+  title                 String
+  companyName           String
+  position              String
+  description           String
+  salary                Float?
+  location              String
+  applicationType       String
+  deadline              DateTime
+  isActive              Boolean         @default(true)
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
+
+// Parent-Student Link
+model ParentStudent {
+  id                    String          @id @default(cuid())
+  parentId              String
+  parent                Parent          @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  relation              String
+  createdAt             DateTime        @default(now())
+
+  @@unique([parentId, studentId])
+}
+
+// Notification Model
+model Notification {
+  id                    String          @id @default(cuid())
+  userId                String
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type                  NotificationType
+  title                 String
+  message               String
+  relatedId             String?
+  isRead                Boolean         @default(false)
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+// Email Log Model
+model EmailLog {
+  id                    String          @id @default(cuid())
+  userId                String?
+  user                  User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  recipientEmail        String
+  subject               String
+  emailType             String
+  status                String          @default("SENT") // SENT, FAILED, PENDING
+  errorMessage          String?
+  relatedStudentId      String?
+  relatedData           String? // JSON data
+  
+  sentAt                DateTime        @default(now())
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([recipientEmail])
+  @@index([emailType])
+}
+
+// Announcement Model
+model Announcement {
+  id                    String          @id @default(cuid())
+  collegeId             String
+  college               College         @relation(fields: [collegeId], references: [id])
+  
+  title                 String
+  content               String
+  priority              String          @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  postedBy              String
+  imageUrl              String?
+  expiresAt             DateTime?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([collegeId])
+}
+
+// Event Model
+model Event {
+  id                    String          @id @default(cuid())
+  collegeId             String
+  college               College         @relation(fields: [collegeId], references: [id])
+  
+  title                 String
+  description           String
+  eventDate             DateTime
+  endDate               DateTime?
+  location              String
+  organizer             String
+  imageUrl              String?
+  maxAttendees          Int?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@index([collegeId])
+}
+
+// Feedback Model
+model Feedback {
+  id                    String          @id @default(cuid())
+  studentId             String
+  student               Student         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teacherId             String
+  teacher               Teacher         @relation(fields: [teacherId], references: [id])
+  
+  rating                Int             // 1-5
+  comment               String?
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@unique([studentId, teacherId])
+}
+
+// Certificate Model
+model Certificate {
+  id                    String          @id @default(cuid())
+  studentId             String
+  certificateType       String
+  issueDate             DateTime
+  expiryDate            DateTime?
+  certificateUrl        String?
+  certificateNumber     String          @unique
+  
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+}
